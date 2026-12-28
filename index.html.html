@@ -1,0 +1,477 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SWEATFC — Liga Piloto v2</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root { --bg:#0b1220; --card:#131c31; --line:#23304d; --text:#f1f5f9; --muted:#94a3b8; --accent:#22c55e; --warn:#f59e0b; --danger:#ef4444; }
+    * { box-sizing:border-box; font-family:system-ui,-apple-system,sans-serif; }
+    body { margin:0; background:var(--bg); color:var(--text); padding-bottom:84px; }
+    header { position:sticky; top:0; z-index:10; background:rgba(11,18,32,0.94); border-bottom:1px solid var(--line); padding:14px 16px; display:flex; justify-content:space-between; align-items:center; gap:8px; }
+    header h1 { margin:0; font-size:18px; }
+    .pill { font-size:12px; padding:4px 10px; border-radius:999px; background:rgba(34,197,94,0.16); color:var(--accent); font-weight:600; white-space:nowrap; }
+    main { max-width:520px; margin:0 auto; padding:16px; }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px; margin-bottom:14px; }
+    h2 { margin:0 0 8px; font-size:16px; }
+    p { margin:0 0 10px; color:var(--muted); font-size:14px; line-height:1.45; }
+    label { display:block; font-size:13px; color:var(--muted); margin:10px 0 4px; }
+    input, select { width:100%; padding:11px 12px; border-radius:10px; border:1px solid var(--line); background:#0d1526; color:var(--text); font-size:15px; }
+    button { width:100%; margin-top:12px; padding:12px 14px; border:0; border-radius:10px; background:var(--accent); color:#052e16; font-weight:700; font-size:15px; cursor:pointer; }
+    button.secondary { background:#1e293b; color:var(--text); border:1px solid var(--line); }
+    button.small { width:auto; margin:6px 6px 0 0; padding:6px 10px; font-size:12px; }
+    button.var-btn { background:rgba(245,158,11,0.18); color:var(--warn); }
+    button.danger-btn { background:rgba(239,68,68,0.18); color:var(--danger); }
+    button:disabled { opacity:0.5; cursor:not-allowed; }
+    .code-box { display:flex; justify-content:space-between; align-items:center; padding:10px 12px; border-radius:10px; background:#0d1526; border:1px dashed var(--accent); margin-top:10px; }
+    .code-box strong { font-size:22px; letter-spacing:3px; color:var(--accent); }
+    .target-box { padding:12px; border-radius:10px; background:#0d1526; border:1px solid var(--line); margin-top:10px; font-size:14px; }
+    .target-box strong { color:var(--accent); font-size:16px; }
+    .row { display:flex; justify-content:space-between; align-items:flex-start; gap:8px; padding:10px 0; border-bottom:1px solid var(--line); font-size:14px; }
+    .row:last-child { border-bottom:0; }
+    .status { font-size:13px; margin-top:8px; color:var(--accent); min-height:18px; }
+    .status.err { color:var(--danger); }
+    .hidden { display:none !important; }
+    nav { position:fixed; bottom:0; left:0; right:0; background:#0d1526; border-top:1px solid var(--line); display:grid; grid-template-columns:repeat(4,1fr); padding:6px 4px; }
+    nav button { margin:0; padding:8px 4px; background:transparent; color:var(--muted); font-size:12px; font-weight:600; border-radius:8px; }
+    nav button.active { color:var(--accent); background:rgba(34,197,94,0.12); }
+    .event { font-size:13px; padding:7px 0; border-bottom:1px solid var(--line); }
+    .event strong { color:var(--accent); }
+    .meta { font-size:12px; color:var(--muted); margin-top:2px; }
+  </style>
+</head>
+<body>
+  <header><h1>SWEATFC</h1><span class="pill" id="headerBadge">Piloto 8 Amigos</span></header>
+  <main>
+    <section id="tab-league">
+      <div class="card">
+        <h2>1. Entrar e criar clube</h2>
+        <label for="email">Email</label>
+        <input id="email" type="email" placeholder="tu@exemplo.pt" />
+        <label for="password">Palavra-passe (mín. 6 caracteres)</label>
+        <input id="password" type="password" placeholder="••••••" />
+        <label for="clubName">Nome do teu clube</label>
+        <input id="clubName" type="text" placeholder="Ex.: Os Bravos" />
+        <button id="btnAuth">Entrar / Criar conta</button>
+        <div class="status" id="authStatus"></div>
+      </div>
+      <div class="card">
+        <h2>2. Liga de 8 amigos</h2>
+        <label for="leagueName">Criar nova liga</label>
+        <input id="leagueName" type="text" placeholder="Ex.: Liga dos Bwas" />
+        <label for="leagueDifficulty">Escalão da liga (igual para todos)</label>
+        <select id="leagueDifficulty">
+          <option value="suave">Suave — ritmo de arranque</option>
+          <option value="normal" selected>Normal — equilíbrio semanal</option>
+          <option value="intenso">Intenso — exigência alta</option>
+          <option value="ronaldo">Ronaldo — nível máximo</option>
+        </select>
+        <button class="secondary" id="btnCreateLeague">Criar liga</button>
+        <label for="inviteCode">Ou entrar com código de convite</label>
+        <input id="inviteCode" type="text" placeholder="Ex.: A1B2C3" />
+        <button class="secondary" id="btnJoinLeague">Entrar na liga</button>
+        <div class="status" id="leagueStatus"></div>
+      </div>
+    </section>
+
+    <section id="tab-train" class="hidden">
+      <div class="card">
+        <h2>Registar série fixa do dia</h2>
+        <p id="difficultyInfo">Escalão da liga: Normal. Todas as equipas da liga cumprem a mesma régua.</p>
+        <label for="exercise">Exercício</label>
+        <select id="exercise">
+          <option value="pushup|attack">Flexões (Ataque)</option>
+          <option value="burpee|attack">Burpees (Ataque)</option>
+          <option value="plank|defense">Prancha (Defesa)</option>
+          <option value="crunch|defense">Abdominais (Defesa)</option>
+          <option value="squat|duels">Agachamentos (Duelos)</option>
+          <option value="walk|midfield">Caminhada (Meio-campo)</option>
+        </select>
+        <div class="target-box" id="targetBox"></div>
+        <div class="code-box"><span>Diz este código no vídeo</span><strong id="challengeCode">--</strong></div>
+        <label for="videoCapture">Prova em vídeo (câmara direta, opcional no piloto)</label>
+        <input id="videoCapture" type="file" accept="video/*" capture="user" />
+        <div class="meta" id="videoMeta">Sem vídeo anexado ainda.</div>
+        <button class="secondary" id="btnNewCode">Gerar novo código</button>
+        <button id="btnSaveSet">Guardar série concluída</button>
+        <div class="status" id="trainStatus"></div>
+      </div>
+    </section>
+
+    <section id="tab-locker" class="hidden">
+      <div class="card">
+        <h2>Tabela da liga</h2>
+        <div class="meta" id="lockerLeagueMeta" style="margin-bottom:8px;"></div>
+        <div id="standings"><p>Entra numa liga para veres a classificação.</p></div>
+      </div>
+      <div class="card">
+        <h2>Séries recentes e VAR (24 h)</h2>
+        <div id="recentSets"><p>Ainda sem séries registadas nesta liga.</p></div>
+        <div class="status" id="varStatus"></div>
+      </div>
+    </section>
+
+    <section id="tab-match" class="hidden">
+      <div class="card">
+        <h2>Simulação de 90 minutos</h2>
+        <p>Cada série concluída vale a mesma fração dentro do escalão da liga (+15% com 4 dias distintos).</p>
+        <label for="opponentSelect">Adversário da liga</label>
+        <select id="opponentSelect"></select>
+        <button id="btnSimulate">Simular jogo agora</button>
+        <div id="matchResult" style="margin-top:12px;"></div>
+      </div>
+    </section>
+  </main>
+  <nav>
+    <button data-tab="league" class="active">Liga</button>
+    <button data-tab="train">Treinar</button>
+    <button data-tab="locker">Balneário</button>
+    <button data-tab="match">Jogo 90'</button>
+  </nav>
+
+  <script>
+    const SUPABASE_URL = 'https://xfimrfyjviebtgejwjvd.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_hTY1Xn8Q3gSC0b00_ttJ6w_-IqRSCGo';
+    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    const DIFFICULTY_LABELS = {
+      suave: 'Suave',
+      normal: 'Normal',
+      intenso: 'Intenso',
+      ronaldo: 'Ronaldo'
+    };
+
+    const PRESETS = {
+      suave:   { pushup: 8,  burpee: 5,  plank: 25, crunch: 12, squat: 12, walk: 10 },
+      normal:  { pushup: 15, burpee: 10, plank: 45, crunch: 20, squat: 20, walk: 15 },
+      intenso: { pushup: 22, burpee: 15, plank: 65, crunch: 30, squat: 30, walk: 25 },
+      ronaldo: { pushup: 30, burpee: 20, plank: 90, crunch: 40, squat: 40, walk: 35 }
+    };
+
+    const EXERCISE_META = {
+      pushup: { label: 'Flexões', unit: 'reps', cap: 3 },
+      burpee: { label: 'Burpees', unit: 'reps', cap: 3 },
+      plank:  { label: 'Prancha', unit: 's',    cap: 3 },
+      crunch: { label: 'Abdominais', unit: 'reps', cap: 3 },
+      squat:  { label: 'Agachamentos', unit: 'reps', cap: 3 },
+      walk:   { label: 'Caminhada', unit: 'min', cap: 2 }
+    };
+
+    let currentUser = null;
+    let activeLeagueId = localStorage.getItem('sweatfc_league') || null;
+    let activeDifficulty = localStorage.getItem('sweatfc_difficulty') || 'normal';
+    let activeLeagueName = localStorage.getItem('sweatfc_league_name') || '';
+    let activeInviteCode = localStorage.getItem('sweatfc_invite_code') || '';
+    let clubMap = new Map();
+    let lastClipHash = null;
+
+    const byId = (id) => document.getElementById(id);
+    const setStatus = (id, msg, isErr = false) => {
+      const el = byId(id);
+      el.textContent = msg;
+      el.classList.toggle('err', isErr);
+    };
+
+    const newChallengeCode = () => {
+      const code = String(Math.floor(10 + Math.random() * 90));
+      byId('challengeCode').textContent = code;
+      return code;
+    };
+    newChallengeCode();
+
+    async function refreshTargetBox() {
+      const [exercise] = byId('exercise').value.split('|');
+      const diff = PRESETS[activeDifficulty] ? activeDifficulty : 'normal';
+      const amount = PRESETS[diff][exercise];
+      const meta = EXERCISE_META[exercise];
+      let todayCount = 0;
+
+      if (currentUser && activeLeagueId) {
+        const todayStart = new Date();
+        todayStart.setUTCHours(0, 0, 0, 0);
+        const { data } = await sb
+          .from('workout_sets')
+          .select('id')
+          .eq('league_id', activeLeagueId)
+          .eq('profile_id', currentUser.id)
+          .eq('exercise', exercise)
+          .eq('is_annulled', false)
+          .gte('created_at', todayStart.toISOString());
+        todayCount = (data || []).length;
+      }
+
+      const reachedCap = todayCount >= meta.cap;
+      byId('difficultyInfo').textContent =
+        'Escalão da liga: ' + DIFFICULTY_LABELS[diff] +
+        '. Todos os jogadores da liga cumprem exatamente esta medida.';
+      byId('targetBox').innerHTML =
+        '1 série fixa: <strong>' + amount + ' ' + meta.unit + '</strong> (' + meta.label + ')' +
+        '<div class="meta">Hoje: ' + todayCount + ' / ' + meta.cap + ' séries permitidas' +
+        (reachedCap ? ' — teto diário atingido, descansa este movimento.' : '') + '</div>';
+      byId('btnSaveSet').disabled = reachedCap;
+    }
+
+    byId('exercise').addEventListener('change', refreshTargetBox);
+
+    byId('videoCapture').addEventListener('change', async (ev) => {
+      const file = ev.target.files && ev.target.files[0];
+      if (!file) {
+        lastClipHash = null;
+        byId('videoMeta').textContent = 'Sem vídeo anexado ainda.';
+        return;
+      }
+      const buf = await file.arrayBuffer();
+      const digest = await crypto.subtle.digest('SHA-256', buf);
+      lastClipHash = Array.from(new Uint8Array(digest))
+        .slice(0, 8)
+        .map((b) => b.toString(16).padStart(2, '0'))
+        .join('');
+      byId('videoMeta').textContent = 'Vídeo captado (' + (file.size / 1048576).toFixed(1) + ' MB) · Selo #' + lastClipHash;
+    });
+
+    document.querySelectorAll('nav button').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('nav button').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        ['league', 'train', 'locker', 'match'].forEach((name) => {
+          byId('tab-' + name).classList.toggle('hidden', name !== btn.dataset.tab);
+        });
+        if (btn.dataset.tab === 'train') refreshTargetBox();
+        if (btn.dataset.tab === 'locker' || btn.dataset.tab === 'match') loadLeagueData();
+      });
+    });
+
+    byId('btnNewCode').addEventListener('click', newChallengeCode);
+
+    function saveActiveLeague(league) {
+      activeLeagueId = league.id;
+      activeDifficulty = PRESETS[league.difficulty] ? league.difficulty : 'normal';
+      activeLeagueName = league.name || 'Liga SWEATFC';
+      activeInviteCode = league.invite_code || '';
+      localStorage.setItem('sweatfc_league', activeLeagueId);
+      localStorage.setItem('sweatfc_difficulty', activeDifficulty);
+      localStorage.setItem('sweatfc_league_name', activeLeagueName);
+      localStorage.setItem('sweatfc_invite_code', activeInviteCode);
+    }
+
+    byId('btnAuth').addEventListener('click', async () => {
+      const email = byId('email').value.trim();
+      const password = byId('password').value;
+      const clubName = byId('clubName').value.trim() || 'Clube Sem Nome';
+      if (!email || password.length < 6) return setStatus('authStatus', 'Preenche email e palavra-passe (6+ caracteres).', true);
+      let { data, error } = await sb.auth.signInWithPassword({ email, password });
+      if (error) {
+        const res = await sb.auth.signUp({ email, password });
+        if (res.error) return setStatus('authStatus', res.error.message, true);
+        data = res.data;
+      }
+      currentUser = data.user;
+      if (!currentUser) return setStatus('authStatus', 'Confirma o email da Supabase e volta a entrar.');
+      const { error: pErr } = await sb.from('profiles').upsert({ id: currentUser.id, club_name: clubName });
+      if (pErr) return setStatus('authStatus', pErr.message, true);
+      byId('headerBadge').textContent = clubName;
+      setStatus('authStatus', 'Sessão iniciada e clube guardado.');
+    });
+
+    byId('btnCreateLeague').addEventListener('click', async () => {
+      if (!currentUser) return setStatus('leagueStatus', 'Inicia sessão primeiro.', true);
+      const name = byId('leagueName').value.trim() || 'Liga SWEATFC';
+      const difficulty = byId('leagueDifficulty').value;
+      const { data, error } = await sb.from('leagues').insert({ name, difficulty }).select().single();
+      if (error) return setStatus('leagueStatus', error.message, true);
+      await sb.from('league_members').upsert({ league_id: data.id, profile_id: currentUser.id });
+      saveActiveLeague(data);
+      setStatus(
+        'leagueStatus',
+        'Liga criada (' + DIFFICULTY_LABELS[activeDifficulty] + ')! Código: ' + data.invite_code
+      );
+      refreshTargetBox();
+    });
+
+    byId('btnJoinLeague').addEventListener('click', async () => {
+      if (!currentUser) return setStatus('leagueStatus', 'Inicia sessão primeiro.', true);
+      const code = byId('inviteCode').value.trim().toUpperCase();
+      const { data, error } = await sb.from('leagues').select('*').eq('invite_code', code).single();
+      if (error || !data) return setStatus('leagueStatus', 'Código de liga não encontrado.', true);
+      await sb.from('league_members').upsert({ league_id: data.id, profile_id: currentUser.id });
+      saveActiveLeague(data);
+      setStatus(
+        'leagueStatus',
+        'Entraste na liga ' + data.name + ' (escalão ' + DIFFICULTY_LABELS[activeDifficulty] + ').'
+      );
+      refreshTargetBox();
+    });
+
+    byId('btnSaveSet').addEventListener('click', async () => {
+      if (!currentUser || !activeLeagueId) return setStatus('trainStatus', 'Inicia sessão e entra numa liga primeiro.', true);
+      const [exercise, sector] = byId('exercise').value.split('|');
+      const diff = PRESETS[activeDifficulty] ? activeDifficulty : 'normal';
+      const amount = PRESETS[diff][exercise];
+      const meta = EXERCISE_META[exercise];
+
+      const todayStart = new Date();
+      todayStart.setUTCHours(0, 0, 0, 0);
+      const { data: existingToday } = await sb
+        .from('workout_sets')
+        .select('id')
+        .eq('league_id', activeLeagueId)
+        .eq('profile_id', currentUser.id)
+        .eq('exercise', exercise)
+        .eq('is_annulled', false)
+        .gte('created_at', todayStart.toISOString());
+
+      if ((existingToday || []).length >= meta.cap) {
+        await refreshTargetBox();
+        return setStatus('trainStatus', 'Teto diário de ' + meta.cap + ' séries atingido neste exercício.', true);
+      }
+
+      const challenge_code = byId('challengeCode').textContent;
+      const { error } = await sb.from('workout_sets').insert({
+        profile_id: currentUser.id,
+        league_id: activeLeagueId,
+        exercise,
+        sector,
+        amount,
+        challenge_code,
+        clip_hash: lastClipHash
+      });
+      if (error) return setStatus('trainStatus', error.message, true);
+      setStatus(
+        'trainStatus',
+        'Série fixa registada (' + amount + ' ' + meta.unit + ') com código #' + challenge_code + '.'
+      );
+      lastClipHash = null;
+      byId('videoCapture').value = '';
+      byId('videoMeta').textContent = 'Sem vídeo anexado ainda.';
+      newChallengeCode();
+      refreshTargetBox();
+    });
+
+    async function loadLeagueData() {
+      if (!activeLeagueId) return;
+      const [{ data: league }, { data: members }, { data: profiles }, { data: sets }, { data: reviews }] = await Promise.all([
+        sb.from('leagues').select('*').eq('id', activeLeagueId).single(),
+        sb.from('league_members').select('*').eq('league_id', activeLeagueId).order('points', { ascending: false }),
+        sb.from('profiles').select('id, club_name, active_badge'),
+        sb.from('workout_sets').select('*').eq('league_id', activeLeagueId).order('created_at', { ascending: false }).limit(12),
+        sb.from('var_reviews').select('*')
+      ]);
+
+      if (league) saveActiveLeague(league);
+      clubMap = new Map();
+      (profiles || []).forEach((p) => clubMap.set(p.id, p.club_name));
+      const nameOf = (id) => clubMap.get(id) || 'Clube';
+
+      const reviewBySet = new Map();
+      (reviews || []).forEach((r) => reviewBySet.set(r.workout_set_id, r));
+
+      byId('lockerLeagueMeta').textContent =
+        activeLeagueName + ' · Escalão: ' + DIFFICULTY_LABELS[activeDifficulty] +
+        (activeInviteCode ? ' · Convite: ' + activeInviteCode : '');
+
+      byId('standings').innerHTML = (members || []).map((m, i) =>
+        `<div class="row"><span>${i + 1}. ${nameOf(m.profile_id)}</span><strong>${m.points} pts</strong></div>`
+      ).join('') || '<p>Sem membros ainda.</p>';
+
+      byId('opponentSelect').innerHTML = (members || []).map((m) =>
+        `<option value="${m.profile_id}">${nameOf(m.profile_id)}</option>`
+      ).join('');
+
+      byId('recentSets').innerHTML = (sets || []).map((s) => {
+        const meta = EXERCISE_META[s.exercise] || { label: s.exercise, unit: '' };
+        const rev = reviewBySet.get(s.id);
+        let actionHtml = `<button class="small var-btn" onclick="requestVar('${s.id}')">Pedir VAR</button>`;
+        if (rev) {
+          const votes = rev.votes || {};
+          const vals = Object.values(votes);
+          const cleanVotes = vals.filter((v) => v === 'clean').length;
+          const foulVotes = vals.filter((v) => v === 'foul').length;
+          actionHtml =
+            `<div class="meta">VAR aberto (${cleanVotes} limpo · ${foulVotes} falta)</div>` +
+            `<button class="small secondary" onclick="voteVar('${rev.id}', 'clean')">Limpo</button>` +
+            `<button class="small danger-btn" onclick="voteVar('${rev.id}', 'foul')">Falta</button>`;
+        }
+        return `<div class="row">
+          <div>
+            <strong>${nameOf(s.profile_id)}</strong> — ${meta.label} (${s.amount} ${meta.unit})
+            <div class="meta">Código #${s.challenge_code}${s.clip_hash ? ' · Vídeo #' + s.clip_hash : ''}</div>
+          </div>
+          <div style="text-align:right;">${actionHtml}</div>
+        </div>`;
+      }).join('') || '<p>Sem séries registadas ainda.</p>';
+    }
+
+    window.requestVar = async (setId) => {
+      if (!currentUser) return setStatus('varStatus', 'Inicia sessão primeiro.', true);
+      const { error } = await sb.from('var_reviews').insert({ workout_set_id: setId, requested_by: currentUser.id });
+      if (error) return setStatus('varStatus', 'Esta série já tem VAR aberto.', true);
+      setStatus('varStatus', 'VAR aberto por 24 horas para a liga votar!');
+      loadLeagueData();
+    };
+
+    window.voteVar = async (reviewId, choice) => {
+      if (!currentUser) return setStatus('varStatus', 'Inicia sessão primeiro.', true);
+      const { data: rev } = await sb.from('var_reviews').select('votes').eq('id', reviewId).single();
+      const updatedVotes = Object.assign({}, (rev && rev.votes) || {});
+      updatedVotes[currentUser.id] = choice;
+      const { error } = await sb.from('var_reviews').update({ votes: updatedVotes }).eq('id', reviewId);
+      if (error) return setStatus('varStatus', error.message, true);
+      setStatus('varStatus', choice === 'clean' ? 'Voto registado: Golo Limpo.' : 'Voto registado: Falta.');
+      loadLeagueData();
+    };
+
+    function buildStats(sets, profileId) {
+      const mine = (sets || []).filter((s) => s.profile_id === profileId && !s.is_annulled);
+      const days = new Set(mine.map((s) => s.created_at.slice(0, 10))).size;
+      const countSector = (sec) => 50 + mine.filter((s) => s.sector === sec).length * 15;
+      const bonus = days >= 4 ? 1.15 : 1;
+      return {
+        attack: countSector('attack') * bonus,
+        defense: (countSector('defense') + (countSector('duels') - 50) * 0.4) * bonus,
+        midfield: countSector('midfield') * bonus,
+        consistent: days >= 4,
+        days
+      };
+    }
+
+    byId('btnSimulate').addEventListener('click', async () => {
+      if (!currentUser || !activeLeagueId) return;
+      const awayId = byId('opponentSelect').value;
+      const { data: sets } = await sb.from('workout_sets').select('*').eq('league_id', activeLeagueId);
+      const home = buildStats(sets, currentUser.id);
+      const away = buildStats(sets, awayId);
+      const homePoss = Math.round((home.midfield / (home.midfield + away.midfield)) * 100);
+      let hg = 0, ag = 0;
+      const events = [];
+      for (let m = 10; m <= 90; m += 10) {
+        const hDrop = m > 70 && !home.consistent ? 0.82 : 1;
+        const aDrop = m > 70 && !away.consistent ? 0.82 : 1;
+        const hAttack = Math.random() * 100 < homePoss;
+        const rawProb = hAttack
+          ? 0.12 * ((home.attack * hDrop) / (away.defense * aDrop))
+          : 0.12 * ((away.attack * aDrop) / (home.defense * hDrop));
+        if (Math.random() < Math.max(0.04, Math.min(0.3, rawProb))) {
+          if (hAttack) {
+            hg++;
+            events.push(`<div class="event"><strong>${m}'</strong> Golo da Casa! (${hg}–${ag})</div>`);
+          } else {
+            ag++;
+            events.push(`<div class="event"><strong>${m}'</strong> Golo de Fora! (${hg}–${ag})</div>`);
+          }
+        }
+      }
+      byId('matchResult').innerHTML =
+        `<p><strong>Resultado: ${hg}–${ag}</strong> · Posse: ${homePoss}% / ${100 - homePoss}% · Dias ativos: ${home.days} vs ${away.days}</p>` +
+        (events.join('') || '<div class="event">Empate tático sem golos.</div>');
+    });
+
+    sb.auth.getSession().then(({ data }) => {
+      if (data.session?.user) {
+        currentUser = data.session.user;
+        refreshTargetBox();
+      }
+    });
+  </script>
+</body>
+</html>
