@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SWEATFC — Liga Piloto</title>
-  <script src="https://jsdelivr.net"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     :root { --bg:#0b1220; --card:#131c31; --line:#23304d; --text:#f1f5f9; --muted:#94a3b8; --accent:#22c55e; --warn:#f59e0b; --danger:#ef4444; }
     * { box-sizing:border-box; font-family:system-ui,-apple-system,sans-serif; }
@@ -104,36 +104,41 @@
     <button data-tab="match">Jogo 90'</button>
   </nav>
   <script>
-    const PROJECT_ID = 'xfimrfyjviebtgejwjvd';
-    const SUPABASE_URL = 'https://' + PROJECT_ID + '.supabase.co';
+    const SUPABASE_URL = 'https://xfimrfyjviebtgejwjvd.supabase.co';
     const SUPABASE_ANON_KEY = 'sb_publishable_hTY1Xn8Q3gSC0b00_ttJ6w_-IqRSCGo';
     const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
     let currentUser = null;
     let activeLeagueId = localStorage.getItem('sweatfc_league') || null;
     let clubMap = new Map();
+
     const byId = (id) => document.getElementById(id);
     const setStatus = (id, msg, isErr = false) => {
       const el = byId(id);
       el.textContent = msg;
       el.classList.toggle('err', isErr);
     };
+
     const newChallengeCode = () => {
       const code = String(Math.floor(10 + Math.random() * 90));
       byId('challengeCode').textContent = code;
       return code;
     };
     newChallengeCode();
+
     document.querySelectorAll('nav button').forEach((btn) => {
       btn.addEventListener('click', () => {
         document.querySelectorAll('nav button').forEach((b) => b.classList.remove('active'));
         btn.classList.add('active');
-        Array.of('league', 'train', 'locker', 'match').forEach((name) => {
+        ['league', 'train', 'locker', 'match'].forEach((name) => {
           byId('tab-' + name).classList.toggle('hidden', name !== btn.dataset.tab);
         });
         if (btn.dataset.tab === 'locker' || btn.dataset.tab === 'match') loadLeagueData();
       });
     });
+
     byId('btnNewCode').addEventListener('click', newChallengeCode);
+
     byId('btnAuth').addEventListener('click', async () => {
       const email = byId('email').value.trim();
       const password = byId('password').value;
@@ -152,6 +157,7 @@
       byId('headerBadge').textContent = clubName;
       setStatus('authStatus', 'Sessão iniciada e clube guardado.');
     });
+
     byId('btnCreateLeague').addEventListener('click', async () => {
       if (!currentUser) return setStatus('leagueStatus', 'Inicia sessão primeiro.', true);
       const name = byId('leagueName').value.trim() || 'Liga SWEATFC';
@@ -162,5 +168,122 @@
       localStorage.setItem('sweatfc_league', activeLeagueId);
       setStatus('leagueStatus', 'Liga criada! Código: ' + data.invite_code);
     });
+
     byId('btnJoinLeague').addEventListener('click', async () => {
       if (!currentUser) return setStatus('leagueStatus', 'Inicia sessão primeiro.', true);
+      const code = byId('inviteCode').value.trim().toUpperCase();
+      const { data, error } = await sb.from('leagues').select().eq('invite_code', code).single();
+      if (error || !data) return setStatus('leagueStatus', 'Código de liga não encontrado.', true);
+      await sb.from('league_members').upsert({ league_id: data.id, profile_id: currentUser.id });
+      activeLeagueId = data.id;
+      localStorage.setItem('sweatfc_league', activeLeagueId);
+      setStatus('leagueStatus', 'Entraste na liga ' + data.name + '.');
+    });
+
+    byId('btnSaveSet').addEventListener('click', async () => {
+      if (!currentUser || !activeLeagueId) return setStatus('trainStatus', 'Inicia sessão e entra numa liga primeiro.', true);
+      const [exercise, sector] = byId('exercise').value.split('|');
+      const amount = Number(byId('amount').value);
+      const challenge_code = byId('challengeCode').textContent;
+      if (!amount || amount < 1) return setStatus('trainStatus', 'Indica um valor válido.', true);
+      const { error } = await sb.from('workout_sets').insert({
+        profile_id: currentUser.id,
+        league_id: activeLeagueId,
+        exercise,
+        sector,
+        amount,
+        challenge_code
+      });
+      if (error) return setStatus('trainStatus', error.message, true);
+      setStatus('trainStatus', 'Série registada com código ' + challenge_code + '.');
+      newChallengeCode();
+    });
+
+    async function loadLeagueData() {
+      if (!activeLeagueId) return;
+      const [{ data: members }, { data: profiles }, { data: sets }] = await Promise.all([
+        sb.from('league_members').select('*').eq('league_id', activeLeagueId).order('points', { ascending: false }),
+        sb.from('profiles').select('id, club_name, active_badge'),
+        sb.from('workout_sets').select('*').eq('league_id', activeLeagueId).order('created_at', { ascending: false }).limit(12)
+      ]);
+      clubMap = new Map();
+      (profiles || []).forEach((p) => clubMap.set(p.id, p.club_name));
+      const nameOf = (id) => clubMap.get(id) || 'Clube';
+
+      byId('standings').innerHTML = (members || []).map((m, i) =>
+        `<div class="row"><span>${i + 1}. ${nameOf(m.profile_id)}</span><strong>${m.points} pts</strong></div>`
+      ).join('') || '<p>Sem membros ainda.</p>';
+
+      byId('opponentSelect').innerHTML = (members || []).map((m) =>
+        `<option value="${m.profile_id}">${nameOf(m.profile_id)}</option>`
+      ).join('');
+
+      byId('recentSets').innerHTML = (sets || []).map((s) =>
+        `<div class="row">
+          <div>
+            <strong>${nameOf(s.profile_id)}</strong> — ${s.exercise} (${s.amount})
+            <div style="font-size:12px;color:#94a3b8;">Código #${s.challenge_code}</div>
+          </div>
+          <button class="var-btn" onclick="requestVar('${s.id}')">Pedir VAR</button>
+        </div>`
+      ).join('') || '<p>Sem séries registadas ainda.</p>';
+    }
+
+    window.requestVar = async (setId) => {
+      if (!currentUser) return setStatus('varStatus', 'Inicia sessão primeiro.', true);
+      const { error } = await sb.from('var_reviews').insert({ workout_set_id: setId, requested_by: currentUser.id });
+      if (error) return setStatus('varStatus', 'Esta série já tem VAR aberto.', true);
+      setStatus('varStatus', 'VAR aberto por 24 horas para a liga votar!');
+    };
+
+    function buildStats(sets, profileId) {
+      const mine = (sets || []).filter((s) => s.profile_id === profileId && !s.is_annulled);
+      const days = new Set(mine.map((s) => s.created_at.slice(0, 10))).size;
+      const sum = (sec) => 50 + mine.filter((s) => s.sector === sec).reduce((acc, s) => acc + Math.min(s.amount, 45), 0);
+      const bonus = days >= 4 ? 1.15 : 1;
+      return {
+        attack: sum('attack') * bonus,
+        defense: (sum('defense') + sum('duels') * 0.3) * bonus,
+        midfield: sum('midfield') * bonus,
+        consistent: days >= 4,
+        days
+      };
+    }
+
+    byId('btnSimulate').addEventListener('click', async () => {
+      if (!currentUser || !activeLeagueId) return;
+      const awayId = byId('opponentSelect').value;
+      const { data: sets } = await sb.from('workout_sets').select('*').eq('league_id', activeLeagueId);
+      const home = buildStats(sets, currentUser.id);
+      const away = buildStats(sets, awayId);
+      const homePoss = Math.round((home.midfield / (home.midfield + away.midfield)) * 100);
+      let hg = 0, ag = 0;
+      const events = [];
+      for (let m = 10; m <= 90; m += 10) {
+        const hDrop = m > 70 && !home.consistent ? 0.82 : 1;
+        const aDrop = m > 70 && !away.consistent ? 0.82 : 1;
+        const hAttack = Math.random() * 100 < homePoss;
+        const rawProb = hAttack
+          ? 0.12 * ((home.attack * hDrop) / (away.defense * aDrop))
+          : 0.12 * ((away.attack * aDrop) / (home.defense * hDrop));
+        if (Math.random() < Math.max(0.04, Math.min(0.3, rawProb))) {
+          if (hAttack) {
+            hg++;
+            events.push(`<div class="event"><strong>${m}'</strong> Golo da Casa! (${hg}–${ag})</div>`);
+          } else {
+            ag++;
+            events.push(`<div class="event"><strong>${m}'</strong> Golo de Fora! (${hg}–${ag})</div>`);
+          }
+        }
+      }
+      byId('matchResult').innerHTML =
+        `<p><strong>Resultado: ${hg}–${ag}</strong> · Posse: ${homePoss}% / ${100 - homePoss}% · Dias ativos: ${home.days} vs ${away.days}</p>` +
+        (events.join('') || '<div class="event">Empate tático sem golos.</div>');
+    });
+
+    sb.auth.getSession().then(({ data }) => {
+      if (data.session?.user) currentUser = data.session.user;
+    });
+  </script>
+</body>
+</html>
