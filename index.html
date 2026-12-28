@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SWEATFC — Liga Piloto</title>
+  <script src="https://jsdelivr.net"></script>
+  <style>
+    :root { --bg:#0b1220; --card:#131c31; --line:#23304d; --text:#f1f5f9; --muted:#94a3b8; --accent:#22c55e; --warn:#f59e0b; --danger:#ef4444; }
+    * { box-sizing:border-box; font-family:system-ui,-apple-system,sans-serif; }
+    body { margin:0; background:var(--bg); color:var(--text); padding-bottom:84px; }
+    header { position:sticky; top:0; z-index:10; background:rgba(11,18,32,0.94); border-bottom:1px solid var(--line); padding:14px 16px; display:flex; justify-content:space-between; align-items:center; }
+    header h1 { margin:0; font-size:18px; }
+    .pill { font-size:12px; padding:4px 10px; border-radius:999px; background:rgba(34,197,94,0.16); color:var(--accent); font-weight:600; }
+    main { max-width:520px; margin:0 auto; padding:16px; }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px; margin-bottom:14px; }
+    h2 { margin:0 0 8px; font-size:16px; }
+    p { margin:0 0 10px; color:var(--muted); font-size:14px; line-height:1.45; }
+    label { display:block; font-size:13px; color:var(--muted); margin:10px 0 4px; }
+    input, select { width:100%; padding:11px 12px; border-radius:10px; border:1px solid var(--line); background:#0d1526; color:var(--text); font-size:15px; }
+    button { width:100%; margin-top:12px; padding:12px 14px; border:0; border-radius:10px; background:var(--accent); color:#052e16; font-weight:700; font-size:15px; cursor:pointer; }
+    button.secondary { background:#1e293b; color:var(--text); border:1px solid var(--line); }
+    button.var-btn { width:auto; margin:6px 0 0; padding:6px 10px; font-size:12px; background:rgba(245,158,11,0.18); color:var(--warn); }
+    .code-box { display:flex; justify-content:space-between; align-items:center; padding:10px 12px; border-radius:10px; background:#0d1526; border:1px dashed var(--accent); margin-top:8px; }
+    .code-box strong { font-size:22px; letter-spacing:3px; color:var(--accent); }
+    .row { display:flex; justify-content:space-between; align-items:center; padding:9px 0; border-bottom:1px solid var(--line); font-size:14px; }
+    .row:last-child { border-bottom:0; }
+    .status { font-size:13px; margin-top:8px; color:var(--accent); min-height:18px; }
+    .status.err { color:var(--danger); }
+    .hidden { display:none !important; }
+    nav { position:fixed; bottom:0; left:0; right:0; background:#0d1526; border-top:1px solid var(--line); display:grid; grid-template-columns:repeat(4,1fr); padding:6px 4px; }
+    nav button { margin:0; padding:8px 4px; background:transparent; color:var(--muted); font-size:12px; font-weight:600; border-radius:8px; }
+    nav button.active { color:var(--accent); background:rgba(34,197,94,0.12); }
+    .event { font-size:13px; padding:7px 0; border-bottom:1px solid var(--line); }
+    .event strong { color:var(--accent); }
+  </style>
+</head>
+<body>
+  <header><h1>SWEATFC</h1><span class="pill" id="headerBadge">Piloto 8 Amigos</span></header>
+  <main>
+    <section id="tab-league">
+      <div class="card">
+        <h2>1. Entrar e criar clube</h2>
+        <label for="email">Email</label>
+        <input id="email" type="email" placeholder="tu@exemplo.pt" />
+        <label for="password">Palavra-passe (mín. 6 caracteres)</label>
+        <input id="password" type="password" placeholder="••••••" />
+        <label for="clubName">Nome do teu clube</label>
+        <input id="clubName" type="text" placeholder="Ex.: Alcântara Atlético" />
+        <button id="btnAuth">Entrar / Criar conta</button>
+        <div class="status" id="authStatus"></div>
+      </div>
+      <div class="card">
+        <h2>2. Liga de 8 amigos</h2>
+        <label for="leagueName">Criar nova liga</label>
+        <input id="leagueName" type="text" placeholder="Ex.: Liga do Bairro" />
+        <button class="secondary" id="btnCreateLeague">Criar liga</button>
+        <label for="inviteCode">Ou entrar com código de convite</label>
+        <input id="inviteCode" type="text" placeholder="Ex.: A1B2C3" />
+        <button class="secondary" id="btnJoinLeague">Entrar na liga</button>
+        <div class="status" id="leagueStatus"></div>
+      </div>
+    </section>
+    <section id="tab-train" class="hidden">
+      <div class="card">
+        <h2>Registar série do dia</h2>
+        <p>As primeiras 3 séries diárias valem 100% no setor. Descansar conta para a frescura.</p>
+        <label for="exercise">Exercício</label>
+        <select id="exercise">
+          <option value="pushup|attack">Flexões (Ataque)</option>
+          <option value="burpee|attack">Burpees (Ataque)</option>
+          <option value="plank|defense">Prancha em segundos (Defesa)</option>
+          <option value="crunch|defense">Abdominais (Defesa)</option>
+          <option value="squat|duels">Agachamentos (Duelos)</option>
+          <option value="walk|midfield">Caminhada em minutos (Meio-campo)</option>
+        </select>
+        <label for="amount">Repetições, segundos ou minutos</label>
+        <input id="amount" type="number" min="1" value="15" />
+        <div class="code-box"><span>Código ao vivo para o vídeo</span><strong id="challengeCode">--</strong></div>
+        <button class="secondary" id="btnNewCode">Gerar novo código</button>
+        <button id="btnSaveSet">Guardar série validada</button>
+        <div class="status" id="trainStatus"></div>
+      </div>
+    </section>
+    <section id="tab-locker" class="hidden">
+      <div class="card"><h2>Tabela da liga</h2><div id="standings"><p>Entra numa liga para veres a classificação.</p></div></div>
+      <div class="card"><h2>Séries recentes e VAR</h2><div id="recentSets"><p>Ainda sem séries registadas nesta liga.</p></div><div class="status" id="varStatus"></div></div>
+    </section>
+    <section id="tab-match" class="hidden">
+      <div class="card">
+        <h2>Simulação de 90 minutos</h2>
+        <p>Compara os pontos da semana (bónus de +15% com 4 dias consistentes).</p>
+        <label for="opponentSelect">Adversário da liga</label>
+        <select id="opponentSelect"></select>
+        <button id="btnSimulate">Simular jogo agora</button>
+        <div id="matchResult" style="margin-top:12px;"></div>
+      </div>
+    </section>
+  </main>
+  <nav>
+    <button data-tab="league" class="active">Liga</button>
+    <button data-tab="train">Treinar</button>
+    <button data-tab="locker">Balneário</button>
+    <button data-tab="match">Jogo 90'</button>
+  </nav>
+  <script>
+    const PROJECT_ID = 'xfimrfyjviebtgejwjvd';
+    const SUPABASE_URL = 'https://' + PROJECT_ID + '.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_hTY1Xn8Q3gSC0b00_ttJ6w_-IqRSCGo';
+    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    let currentUser = null;
+    let activeLeagueId = localStorage.getItem('sweatfc_league') || null;
+    let clubMap = new Map();
+    const byId = (id) => document.getElementById(id);
+    const setStatus = (id, msg, isErr = false) => {
+      const el = byId(id);
+      el.textContent = msg;
+      el.classList.toggle('err', isErr);
+    };
+    const newChallengeCode = () => {
+      const code = String(Math.floor(10 + Math.random() * 90));
+      byId('challengeCode').textContent = code;
+      return code;
+    };
+    newChallengeCode();
+    document.querySelectorAll('nav button').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('nav button').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        Array.of('league', 'train', 'locker', 'match').forEach((name) => {
+          byId('tab-' + name).classList.toggle('hidden', name !== btn.dataset.tab);
+        });
+        if (btn.dataset.tab === 'locker' || btn.dataset.tab === 'match') loadLeagueData();
+      });
+    });
+    byId('btnNewCode').addEventListener('click', newChallengeCode);
+    byId('btnAuth').addEventListener('click', async () => {
+      const email = byId('email').value.trim();
+      const password = byId('password').value;
+      const clubName = byId('clubName').value.trim() || 'Clube Sem Nome';
+      if (!email || password.length < 6) return setStatus('authStatus', 'Preenche email e palavra-passe (6+ caracteres).', true);
+      let { data, error } = await sb.auth.signInWithPassword({ email, password });
+      if (error) {
+        const res = await sb.auth.signUp({ email, password });
+        if (res.error) return setStatus('authStatus', res.error.message, true);
+        data = res.data;
+      }
+      currentUser = data.user;
+      if (!currentUser) return setStatus('authStatus', 'Confirma o email da Supabase e volta a entrar.');
+      const { error: pErr } = await sb.from('profiles').upsert({ id: currentUser.id, club_name: clubName });
+      if (pErr) return setStatus('authStatus', pErr.message, true);
+      byId('headerBadge').textContent = clubName;
+      setStatus('authStatus', 'Sessão iniciada e clube guardado.');
+    });
+    byId('btnCreateLeague').addEventListener('click', async () => {
+      if (!currentUser) return setStatus('leagueStatus', 'Inicia sessão primeiro.', true);
+      const name = byId('leagueName').value.trim() || 'Liga SWEATFC';
+      const { data, error } = await sb.from('leagues').insert({ name }).select().single();
+      if (error) return setStatus('leagueStatus', error.message, true);
+      await sb.from('league_members').upsert({ league_id: data.id, profile_id: currentUser.id });
+      activeLeagueId = data.id;
+      localStorage.setItem('sweatfc_league', activeLeagueId);
+      setStatus('leagueStatus', 'Liga criada! Código: ' + data.invite_code);
+    });
+    byId('btnJoinLeague').addEventListener('click', async () => {
+      if (!currentUser) return setStatus('leagueStatus', 'Inicia sessão primeiro.', true);
